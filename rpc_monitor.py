@@ -94,7 +94,7 @@ MIRROR_SKIP_DIRS = {"__pycache__", ".venv", ".git", "node_modules"}
 # --- correo ---------------------------------------------------------------------------------
 EMAIL_ENABLED = True
 EMAIL_MODE = "daily"            # "daily": todos los días; "on_change": solo cuando hay novedades
-EMAIL_TO = ["joselozano@rpi-e.com"]
+EMAIL_TO = ["joselozano@rpi-e.com", "santiagogarcia@rpi-e.com", "juan.revilla@ig4capital.com"]
 EMAIL_CC = []
 # Credenciales: NO se escriben aquí. Se leen de un .env (KEY=VALUE) con SMTP_HOST, SMTP_PORT, SMTP_USER,
 # SMTP_PASSWORD, SMTP_FROM (opcional) y SMTP_SECURITY (ssl|starttls). Se usa el primero que exista:
