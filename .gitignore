@@ -1,0 +1,20 @@
+# Copia de seguridad: solo codigo y configuracion (2026-10-20)
+# Credenciales
+.env
+*.env
+# Datos y estado de ejecucion
+logs/
+state/
+descargas/
+latest_status.json
+RPC_Monitor_Log.csv
+# Documentos generados
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+# Copias de respaldo, caches y sistema
+*.bak*
+__pycache__/
+*.pyc
+.DS_Store

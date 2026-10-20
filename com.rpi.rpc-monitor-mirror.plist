@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.rpi.rpc-monitor-mirror</string>
+
+    <!-- Solo replica en SharePoint/OneDrive (recoge la versión del informe que deja la tarea de Claude de las 08:15) -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>__HOME__/RPI/Capital_Energy_RPC_Monitor/rpc_monitor.py</string>
+        <string>--mirror-only</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__HOME__/RPI/Capital_Energy_RPC_Monitor</string>
+
+    <!-- Todos los días a las 08:30 (hora local del Mac) -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>8</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>__HOME__/RPI/Capital_Energy_RPC_Monitor/logs/launchd_mirror_stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/RPI/Capital_Energy_RPC_Monitor/logs/launchd_mirror_stderr.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+        <key>LANG</key>
+        <string>es_ES.UTF-8</string>
+    </dict>
+</dict>
+</plist>
