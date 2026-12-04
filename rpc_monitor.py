@@ -21,7 +21,9 @@ Qué hace en cada ejecución:
      cuenta rpi-e.com con la última versión del informe principal y, si hay novedades, la nota del día
      y los PDF descargados. Cuerpo y asunto bilingües (español e inglés).
      EMAIL_MODE = "daily" (todos los días) u "on_change" (solo con novedades).
-  7. Replica toda la carpeta (sin el .env) en las dos carpetas de SharePoint/OneDrive de MIRROR_DIRS.
+  7. Replica toda la carpeta (sin el .env) en SharePoint (RPIP) y en OneDrive. Desde la v1.3 (2026-11-04)
+     lo hace directamente por Microsoft Graph con rpi_m365 (~/.rpi_m365), sin depender de las carpetas
+     sincronizadas; si rpi_m365 no está instalado, usa el método anterior (MIRROR_DIRS).
 
 Uso:
   python3 rpc_monitor.py            # ejecución normal
@@ -91,9 +93,19 @@ MIRROR_DIRS = [
 MIRROR_SKIP_NAMES = {".env", ".DS_Store"}
 MIRROR_SKIP_DIRS = {"__pycache__", ".venv", ".git", "node_modules"}
 
+# --- réplica directa por Microsoft Graph (v1.3, 2026-11-04) ----------------------------------
+# Si existe rpi_m365 (instalado con 2026-11-04_Instalar_RPI_M365.command), la réplica se hace contra
+# Microsoft 365 sin pasar por OneDrive. Rutas relativas a la raíz de cada biblioteca.
+RPI_M365_BIN = os.path.join(_HOME, ".rpi_m365", "bin", "rpi_m365")
+MIRROR_GRAPH_TARGETS = [
+    ("RPIP", "13_DEV/06_M&A/10_M&A_DEV/2026_Capital_Energy"),
+    ("OneDrive", "01_Dirección/2026_GEP Business Plan/2026_Estudios_Compañías/Capital_Energy"),
+]
+MIRROR_GRAPH_TIMEOUT = 1800        # segundos por destino
+
 # --- correo ---------------------------------------------------------------------------------
 EMAIL_ENABLED = True
-EMAIL_MODE = "daily"            # "daily": todos los días; "on_change": solo cuando hay novedades
+EMAIL_MODE = "on_change"            # "daily": todos los días; "on_change": solo cuando hay novedades
 EMAIL_TO = ["joselozano@rpi-e.com", "santiagogarcia@rpi-e.com", "juan.revilla@ig4capital.com"]
 EMAIL_CC = []
 # Credenciales: NO se escriben aquí. Se leen de un .env (KEY=VALUE) con SMTP_HOST, SMTP_PORT, SMTP_USER,
@@ -155,7 +167,14 @@ def rpc_search(nif):
     }
     txt, _ = _request(url, data=data)
     js = json.loads(txt)
-    return js.get("data", {}).get("data", []) or []
+    # 2026-11-25: el portal devuelve ahora {"recordsFiltered": n, "data": [...]} (lista directa) en lugar de
+    # {"data": {"data": [...]}}. Se aceptan los dos formatos; cualquier otro es error (nunca «sin resultados»).
+    d = js.get("data", []) if isinstance(js, dict) else js
+    if isinstance(d, dict):
+        d = d.get("data", [])
+    if not isinstance(d, list):
+        raise ValueError("respuesta del RPC con formato desconocido: %s" % txt[:200])
+    return d
 
 
 def rpc_detail(afectado_id, source="rpc"):
@@ -667,11 +686,32 @@ def _needs_copy(src, dst):
     return a.st_size != b.st_size or int(a.st_mtime) > int(b.st_mtime)
 
 
+def mirror_outputs_graph():
+    """Replica BASE_DIR directamente en Microsoft 365 con rpi_m365. Lista de textos de resultado."""
+    excl = sorted(MIRROR_SKIP_NAMES | MIRROR_SKIP_DIRS) + ["*.pyc"]
+    results = []
+    for alias, ruta in MIRROR_GRAPH_TARGETS:
+        try:
+            p = subprocess.run([RPI_M365_BIN, "replicar", BASE_DIR, alias, ruta] + excl,
+                               capture_output=True, text=True, timeout=MIRROR_GRAPH_TIMEOUT)
+            out = [l for l in (p.stdout + "\n" + p.stderr).splitlines() if l.strip()]
+            resumen = next((l for l in out if l.startswith("Replica ")), out[-1] if out else "sin salida")
+            errs = [l for l in out if l.startswith("ERROR")]
+            results.append("%s %s:%s (Graph): %s%s" % (
+                "OK" if p.returncode == 0 else "FALLO", alias, ruta, resumen,
+                (" — " + "; ".join(errs[:5])) if errs else ""))
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            results.append("FALLO %s:%s (Graph): %s" % (alias, ruta, exc))
+    return results
+
+
 def mirror_outputs():
-    """Replica BASE_DIR en cada carpeta de MIRROR_DIRS. Devuelve una lista de textos de resultado."""
+    """Replica BASE_DIR en SharePoint/OneDrive. Devuelve una lista de textos de resultado."""
     results = []
     if not MIRROR_ENABLED:
         return ["réplica desactivada"]
+    if os.path.exists(RPI_M365_BIN):
+        return mirror_outputs_graph()
     for target in MIRROR_DIRS:
         root = _resolve_dir(target)
         if root is None:
